@@ -20,7 +20,6 @@ import { modules } from "../drizzle/schema";
 type Folder = { name: string; slug: string };
 const SCRIPTS: Folder = { name: "Scripts", slug: "scripts" };
 const ADMIN: Folder = { name: "Admin Procedures", slug: "admin-procedures" };
-const COMPANY: Folder = { name: "Company Overview", slug: "company-overview" };
 const CARE_PLANS: Folder = { name: "Care Plans", slug: "care-plans" };
 const SPECIAL: Folder = { name: "Special Apt Processes", slug: "special-apt-processes" };
 const EVENTS: Folder = { name: "Events", slug: "events" };
@@ -37,16 +36,12 @@ export type Reading = {
 
 export const CA_SOP_READINGS: Reading[] = [
   // Week 1 — orientation and shadowing
-  { week: 1, docId: "1I1cF-MLjzNdTZvvzB1tiQ8650xX9LJw7VW0S1Etf6ZY", title: "Employee Onboarding SOP", folder: COMPANY,
-    why: "How your first 90 days work and what's expected of you." },
   { week: 1, docId: "185M8VF6Q4IiY7clfFbg_9vKvwM53WCUgEhqDLwt-pT4", title: "Appointment Types", folder: ADMIN,
     why: "Learn every appointment type and the lifecycle of a practice member before you shadow." },
 
   // Week 2 — tours and communication
   { week: 2, docId: "1wGO5f58_HgJ-f9czLfKA_Wg2tepkuJH9-jgdEDlKW3Y", title: "Office Tour", folder: SCRIPTS,
     why: "The tour script. You give tours on your own by the end of this week." },
-  { week: 2, docId: "1fC0J5nV2Ne2r9BliqYSxtXXid2vbaNi1dpr6GzO8_kc", title: "IntakeQ (Re-Eval Paperwork)", folder: ADMIN,
-    why: "How to send re-eval forms through IntakeQ." },
 
   // Week 3 — outgoing phones and the schedule
   { week: 3, docId: "1p1yeb3bf4qXNdoN5APhQ8p8rBYj-NcJVcx6IE_Rc7ss", title: "Phone Script", folder: SCRIPTS,

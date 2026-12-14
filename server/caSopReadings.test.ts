@@ -9,10 +9,10 @@ describe("CA SOP reading schedule", () => {
     expect(new Set(titles).size).toBe(titles.length);
   });
 
-  it("gives every training week 1-12 two or three readings", () => {
+  it("gives every training week 1-12 one to three readings", () => {
     for (let w = 1; w <= 12; w++) {
       const n = CA_SOP_READINGS.filter((r) => r.week === w).length;
-      expect(n, `week ${w}`).toBeGreaterThanOrEqual(2);
+      expect(n, `week ${w}`).toBeGreaterThanOrEqual(1);
       expect(n, `week ${w}`).toBeLessThanOrEqual(3);
     }
   });
