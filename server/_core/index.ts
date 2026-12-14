@@ -1062,12 +1062,17 @@ async function startServer() {
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
     registerScheduledJobs(port);
-    import("../ensureCherrySop")
+    const cherry = import("../ensureCherrySop")
       .then(({ ensureCherrySop }) => ensureCherrySop())
       .catch((e) => console.error("[CherrySop] error:", e));
-    import("../ensureObjectionsSop")
+    const objections = import("../ensureObjectionsSop")
       .then(({ ensureObjectionsSop }) => ensureObjectionsSop())
       .catch((e) => console.error("[ObjectionsSop] error:", e));
+    // After the two fixes above, so it sees their SOP links and never duplicates them.
+    Promise.all([cherry, objections])
+      .then(() => import("../ensureCaSopReadings"))
+      .then(({ ensureCaSopReadings }) => ensureCaSopReadings())
+      .catch((e) => console.error("[CaSopReadings] error:", e));
   });
 }
 

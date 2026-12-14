@@ -29,7 +29,7 @@ import * as db from "./db";
 import { milestones as milestonesTable, modules as modulesTable } from "../drizzle/schema";
 
 const TEST_OUT_KEYWORDS = ["test out", "check-in", "check in", "60-day", "60 day"];
-function isTestOut(title: string): boolean {
+export function isTestOut(title: string): boolean {
   const l = title.toLowerCase();
   return TEST_OUT_KEYWORDS.some(k => l.includes(k));
 }
