@@ -45,6 +45,9 @@ export const libraryVideos = mysqlTable("library_videos", {
   id: int("id").autoincrement().primaryKey(),
   driveFileId: varchar("driveFileId", { length: 255 }).notNull().unique(),
   name: varchar("name", { length: 500 }).notNull(),
+  // Admin-set title shown instead of the Drive file name. The Drive sync
+  // never writes this, so renames survive the weekly sync.
+  displayName: varchar("displayName", { length: 500 }),
   category: varchar("category", { length: 255 }).notNull().default("General"),
   description: text("description"),
   driveCreatedAt: timestamp("driveCreatedAt"),

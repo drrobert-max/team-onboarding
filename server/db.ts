@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, like, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
@@ -1304,7 +1304,10 @@ export async function getLibraryVideos(opts: { search?: string; category?: strin
   let query = db.select().from(libraryVideos).$dynamic();
   const conditions = [];
   if (opts.search) {
-    conditions.push(like(libraryVideos.name, `%${opts.search}%`));
+    conditions.push(or(
+      like(libraryVideos.name, `%${opts.search}%`),
+      like(libraryVideos.displayName, `%${opts.search}%`),
+    ));
   }
   if (opts.category && opts.category !== 'All') {
     conditions.push(eq(libraryVideos.category, opts.category));
@@ -1324,6 +1327,13 @@ export async function getLibraryCategories(): Promise<string[]> {
   ]);
   // One filter row for both library sections.
   return Array.from(new Set([...videoRows, ...episodeRows].map(r => r.category))).sort();
+}
+
+/** Admin rename for a Vault video; null/empty restores the Drive file name. */
+export async function setLibraryVideoDisplayName(id: number, displayName: string | null): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(libraryVideos).set({ displayName }).where(eq(libraryVideos.id, id));
 }
 
 export async function deleteLibraryVideoById(id: number): Promise<void> {

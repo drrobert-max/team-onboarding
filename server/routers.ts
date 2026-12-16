@@ -1794,6 +1794,16 @@ const libraryRouter = router({
       return db.getPodcastEpisodes({ search: input.search, category: input.category });
     }),
 
+  // Admin: retitle a Vault video ("" restores the Drive file name). The Drive
+  // sync never touches displayName, so this survives the weekly sync.
+  renameVideo: adminProcedure
+    .input(z.object({ id: z.number(), title: z.string().max(500) }))
+    .mutation(async ({ input }) => {
+      const title = input.title.trim();
+      await db.setLibraryVideoDisplayName(input.id, title || null);
+      return { success: true };
+    }),
+
   // Admin: attach (or clear, with "") the Spotify link that shows an episode's video.
   setEpisodeSpotifyLink: adminProcedure
     .input(z.object({ id: z.number(), link: z.string().max(500) }))

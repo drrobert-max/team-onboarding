@@ -211,6 +211,13 @@
       "when": 1797434874641,
       "tag": "0029_normal_next_avengers",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "5",
+      "when": 1797437148761,
+      "tag": "0030_vault_display_name",
+      "breakpoints": true
     }
   ]
 }
