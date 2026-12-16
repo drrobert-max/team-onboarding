@@ -1785,13 +1785,37 @@ const libraryRouter = router({
       return db.getLibraryVideos({ search: input.search, category: input.category });
     }),
 
+  episodes: protectedProcedure
+    .input(z.object({
+      search: z.string().optional(),
+      category: z.string().optional(),
+    }))
+    .query(async ({ input }) => {
+      return db.getPodcastEpisodes({ search: input.search, category: input.category });
+    }),
+
+  // Admin: attach (or clear, with "") the Spotify link that shows an episode's video.
+  setEpisodeSpotifyLink: adminProcedure
+    .input(z.object({ id: z.number(), link: z.string().max(500) }))
+    .mutation(async ({ input }) => {
+      const { parseSpotifyEpisodeId } = await import('./scheduledPodcastSync');
+      const spotifyId = input.link.trim() ? parseSpotifyEpisodeId(input.link) : null;
+      if (input.link.trim() && !spotifyId) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'That doesn\'t look like a Spotify episode link.' });
+      }
+      await db.setPodcastSpotifyId(input.id, spotifyId);
+      return { spotifyEpisodeId: spotifyId };
+    }),
+
   categories: protectedProcedure.query(async () => {
     return db.getLibraryCategories();
   }),
 
   sync: adminProcedure.mutation(async () => {
     const { syncLibraryVideos } = await import('./scheduledLibrarySync');
-    return syncLibraryVideos();
+    const { syncPodcastEpisodes } = await import('./scheduledPodcastSync');
+    const [videos, podcast] = await Promise.all([syncLibraryVideos(), syncPodcastEpisodes()]);
+    return { ...videos, podcast };
   }),
 });
 

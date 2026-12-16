@@ -54,6 +54,28 @@ export const libraryVideos = mysqlTable("library_videos", {
 
 export type LibraryVideo = typeof libraryVideos.$inferSelect;
 
+// ─── Podcast Episodes (Regulated Kids RSS feed) ───────────────────────────────
+export const podcastEpisodes = mysqlTable("podcast_episodes", {
+  id: int("id").autoincrement().primaryKey(),
+  guid: varchar("guid", { length: 255 }).notNull().unique(),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  audioUrl: varchar("audioUrl", { length: 1000 }).notNull(),
+  episodeUrl: varchar("episodeUrl", { length: 1000 }),
+  // Spotify's episode id (22 chars) for the embedded video player. Filled by
+  // the daily sync from the public show page, or pasted by an admin.
+  spotifyEpisodeId: varchar("spotifyEpisodeId", { length: 32 }),
+  imageUrl: varchar("imageUrl", { length: 1000 }),
+  durationSeconds: int("durationSeconds"),
+  episodeNumber: int("episodeNumber"),
+  category: varchar("category", { length: 255 }).notNull().default("General"),
+  publishedAt: timestamp("publishedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type PodcastEpisode = typeof podcastEpisodes.$inferSelect;
+
 // ─── SOP Categories ───────────────────────────────────────────────────────────
 export const sopCategories = mysqlTable("sop_categories", {
   id: int("id").autoincrement().primaryKey(),

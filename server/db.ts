@@ -37,6 +37,8 @@ import {
   ModuleSop,
   libraryVideos,
   LibraryVideo,
+  podcastEpisodes,
+  PodcastEpisode,
   questionReplies,
   QuestionReply,
   videoReplies,
@@ -1316,8 +1318,12 @@ export async function getLibraryVideos(opts: { search?: string; category?: strin
 export async function getLibraryCategories(): Promise<string[]> {
   const db = await getDb();
   if (!db) return [];
-  const rows = await db.selectDistinct({ category: libraryVideos.category }).from(libraryVideos).orderBy(libraryVideos.category);
-  return rows.map(r => r.category);
+  const [videoRows, episodeRows] = await Promise.all([
+    db.selectDistinct({ category: libraryVideos.category }).from(libraryVideos),
+    db.selectDistinct({ category: podcastEpisodes.category }).from(podcastEpisodes),
+  ]);
+  // One filter row for both library sections.
+  return Array.from(new Set([...videoRows, ...episodeRows].map(r => r.category))).sort();
 }
 
 export async function deleteLibraryVideoById(id: number): Promise<void> {
@@ -1349,6 +1355,55 @@ export async function upsertLibraryVideo(video: {
       driveCreatedAt: video.driveCreatedAt ?? null,
     },
   });
+}
+
+// ─── Podcast Episodes ─────────────────────────────────────────────────────────
+
+export async function getPodcastEpisodes(opts: { search?: string; category?: string } = {}): Promise<PodcastEpisode[]> {
+  const db = await getDb();
+  if (!db) return [];
+  let query = db.select().from(podcastEpisodes).$dynamic();
+  const conditions = [];
+  if (opts.search) {
+    conditions.push(like(podcastEpisodes.title, `%${opts.search}%`));
+  }
+  if (opts.category && opts.category !== 'All') {
+    conditions.push(eq(podcastEpisodes.category, opts.category));
+  }
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions));
+  }
+  return query.orderBy(desc(podcastEpisodes.publishedAt));
+}
+
+export async function deletePodcastEpisodeById(id: number): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(podcastEpisodes).where(eq(podcastEpisodes.id, id));
+}
+
+export async function setPodcastSpotifyId(id: number, spotifyEpisodeId: string | null): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(podcastEpisodes).set({ spotifyEpisodeId }).where(eq(podcastEpisodes.id, id));
+}
+
+export async function upsertPodcastEpisode(ep: {
+  guid: string;
+  title: string;
+  description: string;
+  audioUrl: string;
+  episodeUrl: string | null;
+  imageUrl: string | null;
+  durationSeconds: number | null;
+  episodeNumber: number | null;
+  category: string;
+  publishedAt: Date | null;
+}): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  const { guid, ...fields } = ep;
+  await db.insert(podcastEpisodes).values(ep).onDuplicateKeyUpdate({ set: fields });
 }
 
 // ─── Question Replies (Threads) ───────────────────────────────────────────────

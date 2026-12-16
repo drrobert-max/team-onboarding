@@ -1,0 +1,1 @@
+ALTER TABLE `podcast_episodes` ADD `spotifyEpisodeId` varchar(32);
