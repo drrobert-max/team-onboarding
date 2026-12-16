@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, Play, RefreshCw, Loader2, BookOpen, X, Headphones, Archive, ExternalLink, Video as VideoIcon } from "lucide-react";
+import { Search, Play, RefreshCw, Loader2, BookOpen, X, Headphones, Archive, ExternalLink, Video as VideoIcon, Pencil } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 
@@ -14,6 +14,7 @@ type Video = {
   id: number;
   driveFileId: string;
   name: string;
+  displayName: string | null;
   category: string;
   driveCreatedAt: string | null;
 };
@@ -39,6 +40,9 @@ function formatDuration(seconds: number | null) {
   const min = Math.round(seconds / 60);
   return min >= 60 ? `${Math.floor(min / 60)} hr ${min % 60} min` : `${min} min`;
 }
+
+// Admin-set title wins over the Drive file name.
+const videoTitle = (v: Video) => v.displayName || v.name;
 
 function getDriveEmbedUrl(fileId: string) {
   return `https://drive.google.com/file/d/${fileId}/preview`;
@@ -73,7 +77,7 @@ function VideoModal({ video, onClose }: { video: Video; onClose: () => void }) {
       <div className="flex items-center justify-between px-4 bg-black/80 border-b border-white/10 shrink-0" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))', paddingBottom: '12px' }}>
         <div className="flex items-center gap-3 min-w-0">
           <Badge variant="secondary" className="shrink-0 text-xs">{video.category}</Badge>
-          <h2 className="text-white font-semibold text-sm sm:text-base truncate">{video.name}</h2>
+          <h2 className="text-white font-semibold text-sm sm:text-base truncate">{videoTitle(video)}</h2>
         </div>
         <button
           onClick={onClose}
@@ -92,7 +96,7 @@ function VideoModal({ video, onClose }: { video: Video; onClose: () => void }) {
             className="w-full h-full rounded-lg"
             allow="autoplay; fullscreen"
             allowFullScreen
-            title={video.name}
+            title={videoTitle(video)}
             style={{ minHeight: "300px" }}
           />
         </div>
@@ -111,8 +115,19 @@ function VideoModal({ video, onClose }: { video: Video; onClose: () => void }) {
   );
 }
 
-function VideoCard({ video, onPlay }: { video: Video; onPlay: () => void }) {
+function VideoCard({ video, isAdmin, onPlay }: { video: Video; isAdmin: boolean; onPlay: () => void }) {
   const [thumbFailed, setThumbFailed] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const utils = trpc.useUtils();
+  const rename = trpc.library.renameVideo.useMutation({
+    onSuccess: () => {
+      setEditing(false);
+      utils.library.list.invalidate();
+      toast.success("Title updated");
+    },
+    onError: (e) => toast.error(e.message),
+  });
   return (
     <Card
       className="overflow-hidden border border-border/60 hover:border-primary/40 transition-all hover:shadow-md cursor-pointer group"
@@ -123,7 +138,7 @@ function VideoCard({ video, onPlay }: { video: Video; onPlay: () => void }) {
         {!thumbFailed ? (
           <img
             src={getDriveThumbnailUrl(video.driveFileId)}
-            alt={video.name}
+            alt={videoTitle(video)}
             loading="lazy"
             className="absolute inset-0 w-full h-full object-cover"
             onError={() => setThumbFailed(true)}
@@ -140,7 +155,37 @@ function VideoCard({ video, onPlay }: { video: Video; onPlay: () => void }) {
         </div>
       </div>
       <CardContent className="p-3">
-        <p className="text-sm font-medium text-foreground line-clamp-2 leading-snug">{video.name}</p>
+        {editing ? (
+          // Clicks inside the editor must not open the player
+          <form
+            className="space-y-2"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => { e.preventDefault(); rename.mutate({ id: video.id, title: draft }); }}
+          >
+            <Input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={video.name} />
+            <p className="text-xs text-muted-foreground">Leave blank to use the Drive file name.</p>
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={rename.isPending}>
+                {rename.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex items-start gap-2">
+            <p className="flex-1 text-sm font-medium text-foreground line-clamp-2 leading-snug">{videoTitle(video)}</p>
+            {isAdmin && (
+              <button
+                onClick={(e) => { e.stopPropagation(); setDraft(videoTitle(video)); setEditing(true); }}
+                className="shrink-0 p-1 -m-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted"
+                aria-label="Rename video"
+                title="Rename"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex items-center justify-between mt-2">
           <Badge variant="secondary" className="text-xs">{video.category}</Badge>
           {video.driveCreatedAt && (
@@ -496,7 +541,7 @@ export default function LearningLibrary() {
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {videos.map((video) => (
-                    <VideoCard key={video.id} video={video} onPlay={() => setActiveVideo(video)} />
+                    <VideoCard key={video.id} video={video} isAdmin={user?.role === "admin"} onPlay={() => setActiveVideo(video)} />
                   ))}
                 </div>
               </section>
