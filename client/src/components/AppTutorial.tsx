@@ -69,7 +69,7 @@ const STEPS = [
     label: "Learning Library",
     title: "Extra Resources",
     description:
-      "Supplemental videos, documents, and resources beyond your weekly modules. Browse by topic whenever you need a deeper dive.",
+      "Every Regulated Kids podcast episode plus our best older videos. Browse by topic whenever you need a deeper dive.",
   },
   {
     icon: MessageCircle,

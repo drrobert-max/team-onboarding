@@ -257,7 +257,7 @@ export default function Dashboard() {
   const quickActions = [
     { icon: Map, label: "My Track", desc: "Full training path", path: "/my-track", color: "oklch(0.93 0.030 135)" },
     { icon: BookOpen, label: "SOPs", desc: "Reference library", path: "/sops", color: "oklch(0.93 0.025 220)" },
-    { icon: Library, label: "Learning Library", desc: "Videos & resources", path: "/library", color: "oklch(0.93 0.025 60)" },
+    { icon: Library, label: "Learning Library", desc: "Podcast & videos", path: "/library", color: "oklch(0.93 0.025 60)" },
     { icon: Activity, label: "Submissions", desc: "Questions & videos", path: "/submissions", color: "oklch(0.93 0.025 300)" },
   ];
 

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, Play, RefreshCw, Loader2, BookOpen, X } from "lucide-react";
+import { Search, Play, RefreshCw, Loader2, BookOpen, X, Headphones, Archive, ExternalLink } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 
@@ -17,6 +17,27 @@ type Video = {
   category: string;
   driveCreatedAt: string | null;
 };
+
+type Episode = {
+  id: number;
+  title: string;
+  description: string | null;
+  audioUrl: string;
+  episodeUrl: string | null;
+  imageUrl: string | null;
+  durationSeconds: number | null;
+  episodeNumber: number | null;
+  category: string;
+  publishedAt: string | null;
+};
+
+const SPOTIFY_SHOW_URL = "https://open.spotify.com/show/033wDyWzm3zEVgDmUWFOpk";
+
+function formatDuration(seconds: number | null) {
+  if (!seconds) return null;
+  const min = Math.round(seconds / 60);
+  return min >= 60 ? `${Math.floor(min / 60)} hr ${min % 60} min` : `${min} min`;
+}
 
 function getDriveEmbedUrl(fileId: string) {
   return `https://drive.google.com/file/d/${fileId}/preview`;
@@ -132,37 +153,161 @@ function VideoCard({ video, onPlay }: { video: Video; onPlay: () => void }) {
   );
 }
 
+// Episode player: audio + show notes. Notes are stored as plain text, never HTML.
+function EpisodeModal({ episode, onClose }: { episode: Episode; onClose: () => void }) {
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
+
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
+
+  const duration = formatDuration(episode.durationSeconds);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="bg-background w-full sm:max-w-2xl max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-xl"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="flex items-start gap-4 p-4 border-b border-border">
+          {episode.imageUrl && (
+            <img src={episode.imageUrl} alt="" className="w-20 h-20 rounded-lg object-cover shrink-0" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted-foreground">
+              Regulated Kids{episode.episodeNumber ? ` · Episode ${episode.episodeNumber}` : ""}
+              {episode.publishedAt ? ` · ${etDate(episode.publishedAt)}` : ""}
+              {duration ? ` · ${duration}` : ""}
+            </p>
+            <h2 className="font-semibold text-foreground leading-snug mt-1">{episode.title}</h2>
+            <Badge variant="secondary" className="text-xs mt-2">{episode.category}</Badge>
+          </div>
+          <button
+            onClick={onClose}
+            className="shrink-0 w-8 h-8 rounded-full bg-muted hover:bg-muted/70 flex items-center justify-center transition-colors"
+            aria-label="Close episode"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="p-4 space-y-3 border-b border-border">
+          <audio src={episode.audioUrl} controls autoPlay preload="none" className="w-full" />
+          <a
+            href={episode.episodeUrl || SPOTIFY_SHOW_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+          >
+            <ExternalLink className="h-3.5 w-3.5" /> Watch the video on Spotify
+          </a>
+        </div>
+
+        {episode.description && (
+          <div className="p-4 overflow-y-auto text-sm text-muted-foreground whitespace-pre-line leading-relaxed">
+            {episode.description}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EpisodeCard({ episode, onPlay }: { episode: Episode; onPlay: () => void }) {
+  const duration = formatDuration(episode.durationSeconds);
+  return (
+    <Card
+      className="overflow-hidden border border-border/60 hover:border-primary/40 transition-all hover:shadow-md cursor-pointer group"
+      onClick={onPlay}
+    >
+      <CardContent className="p-3 flex gap-3">
+        <div className="relative w-20 h-20 shrink-0 rounded-md overflow-hidden bg-gradient-to-br from-primary/15 to-primary/5 flex items-center justify-center">
+          {episode.imageUrl ? (
+            <img src={episode.imageUrl} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+          ) : (
+            <Headphones className="h-7 w-7 text-primary/60" />
+          )}
+          <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/25 transition-colors">
+            <Play className="h-6 w-6 text-white fill-white opacity-0 group-hover:opacity-100 transition-opacity" />
+          </div>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted-foreground">
+            {episode.episodeNumber ? `Ep ${episode.episodeNumber} · ` : ""}
+            {episode.publishedAt ? etDate(episode.publishedAt) : ""}
+            {duration ? ` · ${duration}` : ""}
+          </p>
+          <p className="text-sm font-medium text-foreground line-clamp-2 leading-snug mt-0.5">{episode.title}</p>
+          <Badge variant="secondary" className="text-xs mt-1.5">{episode.category}</Badge>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SectionHeader({ icon, title, subtitle, count }: { icon: React.ReactNode; title: string; subtitle: string; count: number }) {
+  return (
+    <div className="flex items-end justify-between gap-3 border-b border-border pb-2">
+      <div>
+        <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">{icon}{title}</h2>
+        <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>
+      </div>
+      <span className="text-xs text-muted-foreground shrink-0">{count}</span>
+    </div>
+  );
+}
+
 export default function LearningLibrary() {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const [activeVideo, setActiveVideo] = useState<Video | null>(null);
+  const [activeEpisode, setActiveEpisode] = useState<Episode | null>(null);
+  const [showAllEpisodes, setShowAllEpisodes] = useState(false);
 
+  const filters = { search: search || undefined, category: activeCategory !== "All" ? activeCategory : undefined };
+  const utils = trpc.useUtils();
   const categoriesQuery = trpc.library.categories.useQuery();
-  const videosQuery = trpc.library.list.useQuery(
-    { search: search || undefined, category: activeCategory !== "All" ? activeCategory : undefined }
-  );
+  const videosQuery = trpc.library.list.useQuery(filters);
+  const episodesQuery = trpc.library.episodes.useQuery(filters);
 
   const syncMutation = trpc.library.sync.useMutation({
     onSuccess: (result) => {
-      const foundList = (result as any).found as string[] | undefined;
-      const foundMsg = foundList?.length ? `\nDrive files: ${foundList.join(' | ')}` : '';
-      const prunedMsg = (result as any).pruned ? `, ${(result as any).pruned} removed` : '';
-      toast.success(`Sync complete: ${result.synced} added/updated${prunedMsg}, ${(result as any).skipped ?? 0} skipped${foundMsg}`, { duration: 20000 });
-      videosQuery.refetch();
-      categoriesQuery.refetch();
+      const prunedMsg = result.pruned ? `, ${result.pruned} removed` : "";
+      const podcastMsg = result.podcast.errors
+        ? "Podcast feed could not be read."
+        : `Podcast: ${result.podcast.synced} episodes.`;
+      toast.success(`${podcastMsg} Vault: ${result.synced} videos${prunedMsg}.`, { duration: 8000 });
+      utils.library.invalidate();
     },
     onError: () => toast.error("Sync failed. Please try again."),
   });
 
   const categories = useMemo(() => ["All", ...(categoriesQuery.data ?? [])], [categoriesQuery.data]);
   const videos = (videosQuery.data ?? []) as Video[];
+  const episodes = (episodesQuery.data ?? []) as Episode[];
+  const isLoading = videosQuery.isLoading || episodesQuery.isLoading;
+  const isFiltered = Boolean(search) || activeCategory !== "All";
+  // New episodes land weekly; keep the Vault visible by showing the latest few
+  // unless the user expands the list or is filtering.
+  const EPISODE_PREVIEW = 6;
+  const visibleEpisodes = showAllEpisodes || isFiltered ? episodes : episodes.slice(0, EPISODE_PREVIEW);
 
   return (
     <AppLayout>
-      {/* Full-screen video modal */}
       {activeVideo && (
         <VideoModal video={activeVideo} onClose={() => setActiveVideo(null)} />
+      )}
+      {activeEpisode && (
+        <EpisodeModal episode={activeEpisode} onClose={() => setActiveEpisode(null)} />
       )}
 
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
@@ -174,7 +319,7 @@ export default function LearningLibrary() {
               Learning Library
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Past podcast episodes and educational videos from Regulated Kids.
+              New Regulated Kids episodes every week, plus the best of our older videos.
             </p>
           </div>
           {user?.role === "admin" && (
@@ -190,7 +335,7 @@ export default function LearningLibrary() {
               ) : (
                 <RefreshCw className="h-4 w-4" />
               )}
-              Sync from Drive
+              Sync library
             </Button>
           )}
         </div>
@@ -199,14 +344,14 @@ export default function LearningLibrary() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search videos..."
+            placeholder="Search episodes and videos..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
           />
         </div>
 
-        {/* Category tabs */}
+        {/* Topic filters — apply to both sections */}
         <div className="flex flex-wrap gap-2">
           {categories.map((cat) => (
             <button
@@ -223,22 +368,54 @@ export default function LearningLibrary() {
           ))}
         </div>
 
-        {/* Video grid */}
-        {videosQuery.isLoading ? (
+        {isLoading ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
-        ) : videos.length === 0 ? (
+        ) : videos.length === 0 && episodes.length === 0 ? (
           <div className="text-center py-16 text-muted-foreground">
-            {search || activeCategory !== "All"
-              ? "No videos match your search."
-              : "No videos yet. Sync from Drive to load the library."}
+            {isFiltered ? "Nothing matches your search." : "Nothing here yet. An admin can sync the library."}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {videos.map((video) => (
-              <VideoCard key={video.id} video={video} onPlay={() => setActiveVideo(video)} />
-            ))}
+          <div className="space-y-10">
+            {episodes.length > 0 && (
+              <section className="space-y-4">
+                <SectionHeader
+                  icon={<Headphones className="h-5 w-5 text-primary" />}
+                  title="Regulated Kids Podcast"
+                  subtitle="Our weekly show with Dr. Rob and Dr. Kyle. Newest first."
+                  count={episodes.length}
+                />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {visibleEpisodes.map((ep) => (
+                    <EpisodeCard key={ep.id} episode={ep} onPlay={() => setActiveEpisode(ep)} />
+                  ))}
+                </div>
+                {visibleEpisodes.length < episodes.length && (
+                  <div className="flex justify-center">
+                    <Button variant="outline" size="sm" onClick={() => setShowAllEpisodes(true)}>
+                      Show all {episodes.length} episodes
+                    </Button>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {videos.length > 0 && (
+              <section className="space-y-4">
+                <SectionHeader
+                  icon={<Archive className="h-5 w-5 text-primary" />}
+                  title="From the Vault"
+                  subtitle="Older videos and episodes that still hold up."
+                  count={videos.length}
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {videos.map((video) => (
+                    <VideoCard key={video.id} video={video} onPlay={() => setActiveVideo(video)} />
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         )}
       </div>

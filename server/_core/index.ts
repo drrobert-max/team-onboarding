@@ -1011,6 +1011,17 @@ async function startServer() {
       res.status(500).json({ ok: false, error: String(e) });
     }
   });
+  // Scheduled podcast sync (daily cron): Regulated Kids RSS feed → Learning Library
+  app.post("/api/scheduled/podcast-sync", async (_req, res) => {
+    try {
+      const { syncPodcastEpisodes } = await import("../scheduledPodcastSync");
+      const result = await syncPodcastEpisodes();
+      res.json({ ok: true, ...result });
+    } catch (e) {
+      console.error("[PodcastSync] Handler error:", e);
+      res.status(500).json({ ok: false, error: String(e) });
+    }
+  });
   // Server-side video upload endpoint (avoids browser→S3 CORS issues on mobile)
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 500 * 1024 * 1024 } });
   app.post("/api/upload/video", upload.single("file"), async (req: any, res: any) => {
@@ -1098,6 +1109,10 @@ function registerScheduledJobs(port: number) {
   cron.schedule("0 3 * * 1", () => hit("/api/scheduled/library-sync"), {
     timezone: "UTC",
   });
+  // Daily 12:00 UTC — Regulated Kids podcast feed (episodes publish ~10:00 UTC)
+  cron.schedule("0 12 * * *", () => hit("/api/scheduled/podcast-sync"), {
+    timezone: "UTC",
+  });
   // Every Monday 03:30 UTC — Google Drive SOP sync
   cron.schedule("30 3 * * 1", () => hit("/api/scheduled/sop-sync"), {
     timezone: "UTC",
@@ -1106,7 +1121,7 @@ function registerScheduledJobs(port: number) {
   cron.schedule("0 4 * * 1", () => hit("/api/scheduled/video-cleanup"), {
     timezone: "UTC",
   });
-  console.log("[Cron] Weekly library-sync, sop-sync, and video-cleanup scheduled (UTC).");
+  console.log("[Cron] Daily podcast-sync; weekly library-sync, sop-sync, and video-cleanup scheduled (UTC).");
 }
 
 startServer().catch(console.error);
