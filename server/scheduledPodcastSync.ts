@@ -1,9 +1,12 @@
-import { upsertPodcastEpisode, getPodcastEpisodes, deletePodcastEpisodeById } from "./db";
+import { upsertPodcastEpisode, getPodcastEpisodes, deletePodcastEpisodeById, setPodcastSpotifyId } from "./db";
 import { categorizeEpisode } from "./libraryCategories";
 
 // Regulated Kids (Spotify for Creators). Public feed: no keys, no LLM tokens.
 // Override with PODCAST_RSS_URL if the show ever moves hosts.
 const DEFAULT_FEED_URL = "https://anchor.fm/s/113a07300/podcast/rss";
+// The public show page lists the newest ~8 episodes with their Spotify ids,
+// which the embedded video player needs (the RSS feed carries audio only).
+const SPOTIFY_SHOW_URL = "https://open.spotify.com/show/033wDyWzm3zEVgDmUWFOpk";
 
 export type ParsedEpisode = {
   guid: string;
@@ -92,19 +95,70 @@ export function parseFeed(xml: string): ParsedEpisode[] {
   return episodes;
 }
 
-export async function syncPodcastEpisodes(): Promise<{ synced: number; errors: number; pruned: number }> {
+/** Spotify episode id from a share link, a spotify: URI, or a bare id. */
+export function parseSpotifyEpisodeId(input: string): string | null {
+  const m = input.trim().match(/^(?:.*\bepisode[/:])?([A-Za-z0-9]{22})(?:[/?#].*)?$/);
+  return m ? m[1] : null;
+}
+
+/** Titles compare equal across RSS and Spotify despite quotes/punctuation. */
+export function titleKey(title: string): string {
+  return decodeEntities(title).toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+/** [{ id, title }] for each episode link on Spotify's public show page. */
+export function parseSpotifyShowPage(html: string): Array<{ id: string; title: string }> {
+  const out: Array<{ id: string; title: string }> = [];
+  const seen = new Set<string>();
+  const re = /href="\/episode\/([A-Za-z0-9]{22})"[^>]*>([\s\S]*?)<\/a>/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) {
+    const title = decodeEntities(m[2].replace(/<[^>]+>/g, "")).trim();
+    if (!title || seen.has(m[1])) continue;
+    seen.add(m[1]);
+    out.push({ id: m[1], title });
+  }
+  return out;
+}
+
+/** Attach Spotify ids to episodes that lack one. Best effort: never fails the sync. */
+async function linkSpotifyEpisodes(): Promise<number> {
+  try {
+    const res = await fetch(SPOTIFY_SHOW_URL, { headers: { "User-Agent": "Mozilla/5.0" } });
+    if (!res.ok) {
+      console.warn(`[PodcastSync] Spotify show page ${res.status}; video links unchanged`);
+      return 0;
+    }
+    const byTitle = new Map(parseSpotifyShowPage(await res.text()).map(e => [titleKey(e.title), e.id]));
+    let linked = 0;
+    for (const row of await getPodcastEpisodes()) {
+      if (row.spotifyEpisodeId) continue;
+      const id = byTitle.get(titleKey(row.title));
+      if (id) {
+        await setPodcastSpotifyId(row.id, id);
+        linked++;
+      }
+    }
+    return linked;
+  } catch (e) {
+    console.warn("[PodcastSync] Spotify link step failed:", e);
+    return 0;
+  }
+}
+
+export async function syncPodcastEpisodes(): Promise<{ synced: number; errors: number; pruned: number; videoLinked: number }> {
   const url = process.env.PODCAST_RSS_URL?.trim() || DEFAULT_FEED_URL;
   let xml: string;
   try {
     const res = await fetch(url);
     if (!res.ok) {
       console.error(`[PodcastSync] Feed error ${res.status} for ${url}`);
-      return { synced: 0, errors: 1, pruned: 0 };
+      return { synced: 0, errors: 1, pruned: 0, videoLinked: 0 };
     }
     xml = await res.text();
   } catch (e) {
     console.error("[PodcastSync] Feed fetch failed:", e);
-    return { synced: 0, errors: 1, pruned: 0 };
+    return { synced: 0, errors: 1, pruned: 0, videoLinked: 0 };
   }
 
   const episodes = parseFeed(xml);
@@ -133,6 +187,8 @@ export async function syncPodcastEpisodes(): Promise<{ synced: number; errors: n
     }
   }
 
-  console.log(`[PodcastSync] Done: ${synced} synced, ${pruned} pruned, ${errors} errors`);
-  return { synced, errors, pruned };
+  const videoLinked = await linkSpotifyEpisodes();
+
+  console.log(`[PodcastSync] Done: ${synced} synced, ${pruned} pruned, ${videoLinked} video-linked, ${errors} errors`);
+  return { synced, errors, pruned, videoLinked };
 }

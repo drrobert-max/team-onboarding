@@ -1382,6 +1382,12 @@ export async function deletePodcastEpisodeById(id: number): Promise<void> {
   await db.delete(podcastEpisodes).where(eq(podcastEpisodes.id, id));
 }
 
+export async function setPodcastSpotifyId(id: number, spotifyEpisodeId: string | null): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(podcastEpisodes).set({ spotifyEpisodeId }).where(eq(podcastEpisodes.id, id));
+}
+
 export async function upsertPodcastEpisode(ep: {
   guid: string;
   title: string;

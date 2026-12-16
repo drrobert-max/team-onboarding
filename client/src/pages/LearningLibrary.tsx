@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, Play, RefreshCw, Loader2, BookOpen, X, Headphones, Archive, ExternalLink } from "lucide-react";
+import { Search, Play, RefreshCw, Loader2, BookOpen, X, Headphones, Archive, ExternalLink, Video as VideoIcon } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 
@@ -24,6 +24,7 @@ type Episode = {
   description: string | null;
   audioUrl: string;
   episodeUrl: string | null;
+  spotifyEpisodeId: string | null;
   imageUrl: string | null;
   durationSeconds: number | null;
   episodeNumber: number | null;
@@ -154,7 +155,19 @@ function VideoCard({ video, onPlay }: { video: Video; onPlay: () => void }) {
 }
 
 // Episode player: audio + show notes. Notes are stored as plain text, never HTML.
-function EpisodeModal({ episode, onClose }: { episode: Episode; onClose: () => void }) {
+function EpisodeModal({ episode, isAdmin, onClose }: { episode: Episode; isAdmin: boolean; onClose: () => void }) {
+  const utils = trpc.useUtils();
+  const [editingLink, setEditingLink] = useState(false);
+  const [linkInput, setLinkInput] = useState("");
+  const setLink = trpc.library.setEpisodeSpotifyLink.useMutation({
+    onSuccess: () => {
+      setEditingLink(false);
+      setLinkInput("");
+      utils.library.episodes.invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", handler);
@@ -199,23 +212,86 @@ function EpisodeModal({ episode, onClose }: { episode: Episode; onClose: () => v
           </button>
         </div>
 
+        {/* One scroll area so long show notes never squeeze the player */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="p-4 space-y-3 border-b border-border">
-          <audio src={episode.audioUrl} controls autoPlay preload="none" className="w-full" />
-          <a
-            href={episode.episodeUrl || SPOTIFY_SHOW_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-          >
-            <ExternalLink className="h-3.5 w-3.5" /> Watch the video on Spotify
-          </a>
+          {episode.spotifyEpisodeId ? (
+            <>
+              {/* Spotify's own video player; the audio file below is the fallback */}
+              <div className="aspect-video w-full rounded-lg overflow-hidden bg-black">
+                <iframe
+                  key={episode.spotifyEpisodeId}
+                  src={`https://open.spotify.com/embed/episode/${episode.spotifyEpisodeId}/video`}
+                  className="w-full h-full"
+                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  allowFullScreen
+                  loading="lazy"
+                  title={episode.title}
+                />
+              </div>
+              <details className="text-sm">
+                <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                  Video not playing? Listen to the audio
+                </summary>
+                <audio src={episode.audioUrl} controls preload="none" className="w-full mt-2" />
+              </details>
+            </>
+          ) : (
+            <audio src={episode.audioUrl} controls autoPlay preload="none" className="w-full" />
+          )}
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <a
+              href={episode.spotifyEpisodeId ? `https://open.spotify.com/episode/${episode.spotifyEpisodeId}` : SPOTIFY_SHOW_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
+            >
+              <ExternalLink className="h-3.5 w-3.5" /> Open in Spotify
+            </a>
+            {isAdmin && !editingLink && (
+              <button
+                onClick={() => { setEditingLink(true); setLinkInput(""); }}
+                className="text-xs text-muted-foreground hover:text-foreground underline"
+              >
+                {episode.spotifyEpisodeId ? "Change video link" : "Add the video (Spotify link)"}
+              </button>
+            )}
+          </div>
+
+          {isAdmin && editingLink && (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => { e.preventDefault(); setLink.mutate({ id: episode.id, link: linkInput }); }}
+            >
+              <p className="text-xs text-muted-foreground">
+                In Spotify, open this episode, tap Share, then Copy link, and paste it here.
+                {episode.spotifyEpisodeId ? " Leave blank and save to remove the video." : ""}
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  autoFocus
+                  value={linkInput}
+                  onChange={(e) => setLinkInput(e.target.value)}
+                  placeholder="https://open.spotify.com/episode/..."
+                />
+                <Button type="submit" size="sm" disabled={setLink.isPending}>
+                  {setLink.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setEditingLink(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
         </div>
 
         {episode.description && (
-          <div className="p-4 overflow-y-auto text-sm text-muted-foreground whitespace-pre-line leading-relaxed">
+          <div className="p-4 text-sm text-muted-foreground whitespace-pre-line leading-relaxed">
             {episode.description}
           </div>
         )}
+        </div>
       </div>
     </div>
   );
@@ -246,7 +322,14 @@ function EpisodeCard({ episode, onPlay }: { episode: Episode; onPlay: () => void
             {duration ? ` · ${duration}` : ""}
           </p>
           <p className="text-sm font-medium text-foreground line-clamp-2 leading-snug mt-0.5">{episode.title}</p>
-          <Badge variant="secondary" className="text-xs mt-1.5">{episode.category}</Badge>
+          <div className="flex items-center gap-2 mt-1.5">
+            <Badge variant="secondary" className="text-xs">{episode.category}</Badge>
+            {episode.spotifyEpisodeId && (
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                <VideoIcon className="h-3.5 w-3.5" /> Video
+              </span>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -270,7 +353,7 @@ export default function LearningLibrary() {
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const [activeVideo, setActiveVideo] = useState<Video | null>(null);
-  const [activeEpisode, setActiveEpisode] = useState<Episode | null>(null);
+  const [activeEpisodeId, setActiveEpisodeId] = useState<number | null>(null);
   const [showAllEpisodes, setShowAllEpisodes] = useState(false);
 
   const filters = { search: search || undefined, category: activeCategory !== "All" ? activeCategory : undefined };
@@ -284,7 +367,7 @@ export default function LearningLibrary() {
       const prunedMsg = result.pruned ? `, ${result.pruned} removed` : "";
       const podcastMsg = result.podcast.errors
         ? "Podcast feed could not be read."
-        : `Podcast: ${result.podcast.synced} episodes.`;
+        : `Podcast: ${result.podcast.synced} episodes${result.podcast.videoLinked ? `, ${result.podcast.videoLinked} videos linked` : ""}.`;
       toast.success(`${podcastMsg} Vault: ${result.synced} videos${prunedMsg}.`, { duration: 8000 });
       utils.library.invalidate();
     },
@@ -295,6 +378,8 @@ export default function LearningLibrary() {
   const videos = (videosQuery.data ?? []) as Video[];
   const episodes = (episodesQuery.data ?? []) as Episode[];
   const isLoading = videosQuery.isLoading || episodesQuery.isLoading;
+  // Looked up from the list (not stored) so an admin's link edit shows at once.
+  const activeEpisode = episodes.find((e) => e.id === activeEpisodeId) ?? null;
   const isFiltered = Boolean(search) || activeCategory !== "All";
   // New episodes land weekly; keep the Vault visible by showing the latest few
   // unless the user expands the list or is filtering.
@@ -307,7 +392,7 @@ export default function LearningLibrary() {
         <VideoModal video={activeVideo} onClose={() => setActiveVideo(null)} />
       )}
       {activeEpisode && (
-        <EpisodeModal episode={activeEpisode} onClose={() => setActiveEpisode(null)} />
+        <EpisodeModal episode={activeEpisode} isAdmin={user?.role === "admin"} onClose={() => setActiveEpisodeId(null)} />
       )}
 
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
@@ -388,7 +473,7 @@ export default function LearningLibrary() {
                 />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {visibleEpisodes.map((ep) => (
-                    <EpisodeCard key={ep.id} episode={ep} onPlay={() => setActiveEpisode(ep)} />
+                    <EpisodeCard key={ep.id} episode={ep} onPlay={() => setActiveEpisodeId(ep.id)} />
                   ))}
                 </div>
                 {visibleEpisodes.length < episodes.length && (

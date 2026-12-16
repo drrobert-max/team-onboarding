@@ -71,3 +71,25 @@ describe("helpers", () => {
     expect(categorizeEpisode("Jess", "kids who struggle to regulate")).toBe("General");
   });
 });
+
+describe("Spotify video links", () => {
+  it("accepts share links, URIs and bare ids, and rejects show links", async () => {
+    const { parseSpotifyEpisodeId } = await import("./scheduledPodcastSync");
+    expect(parseSpotifyEpisodeId("https://open.spotify.com/episode/7eyXQnJbG5vPCNjkI1hCah?si=abc123")).toBe("7eyXQnJbG5vPCNjkI1hCah");
+    expect(parseSpotifyEpisodeId("spotify:episode:7eyXQnJbG5vPCNjkI1hCah")).toBe("7eyXQnJbG5vPCNjkI1hCah");
+    expect(parseSpotifyEpisodeId(" 7eyXQnJbG5vPCNjkI1hCah ")).toBe("7eyXQnJbG5vPCNjkI1hCah");
+    expect(parseSpotifyEpisodeId("https://open.spotify.com/show/033wDyWzm3zEVgDmUWFOpk")).toBeNull();
+    expect(parseSpotifyEpisodeId("not a link")).toBeNull();
+  });
+
+  it("reads episode ids and titles from the show page and matches RSS titles", async () => {
+    const { parseSpotifyShowPage, titleKey } = await import("./scheduledPodcastSync");
+    const html =
+      '<a href="/episode/7orlBc84ZPC6fCYFqNYfWq" class="x"><span>Dr. Rob and Dr. Kyle: &quot;That&#x27;s the Brain Behind the Behavior&quot;</span></a>' +
+      '<a href="/episode/7orlBc84ZPC6fCYFqNYfWq"><img/></a>' +
+      '<a href="/episode/4A9NNISrUbviZnFiX5Mkkm">Dr. Calum: Our New Doctor from Down Under</a>';
+    const eps = parseSpotifyShowPage(html);
+    expect(eps.map(e => e.id)).toEqual(["7orlBc84ZPC6fCYFqNYfWq", "4A9NNISrUbviZnFiX5Mkkm"]);
+    expect(titleKey(eps[0].title)).toBe(titleKey(`Dr. Rob and Dr. Kyle: "That's the Brain Behind the Behavior"`));
+  });
+});
