@@ -186,7 +186,7 @@ export async function syncLibraryVideos(): Promise<{ synced: number; errors: num
   // wipe valid videos, so we skip pruning and leave the library untouched.
   if (errors === 0 && seenFileIds.size > 0) {
     try {
-      const existing = await getLibraryVideos();
+      const existing = await getLibraryVideos({ includeHidden: true });
       const orphans = existing.filter(v => !seenFileIds.has(v.driveFileId));
       for (const o of orphans) {
         await deleteLibraryVideoById(o.id);

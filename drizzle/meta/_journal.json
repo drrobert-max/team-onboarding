@@ -218,6 +218,13 @@
       "when": 1797437148761,
       "tag": "0030_vault_display_name",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1797441189831,
+      "tag": "0031_vault_hidden",
+      "breakpoints": true
     }
   ]
 }

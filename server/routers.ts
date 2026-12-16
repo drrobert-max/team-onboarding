@@ -1804,6 +1804,15 @@ const libraryRouter = router({
       return { success: true };
     }),
 
+  // Admin: remove a Vault video from the library. The Drive file stays, and
+  // the sync never un-hides it.
+  hideVideo: adminProcedure
+    .input(z.object({ id: z.number(), hidden: z.boolean() }))
+    .mutation(async ({ input }) => {
+      await db.setLibraryVideoHidden(input.id, input.hidden);
+      return { success: true };
+    }),
+
   // Admin: attach (or clear, with "") the Spotify link that shows an episode's video.
   setEpisodeSpotifyLink: adminProcedure
     .input(z.object({ id: z.number(), link: z.string().max(500) }))

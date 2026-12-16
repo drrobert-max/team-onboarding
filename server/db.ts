@@ -1298,11 +1298,14 @@ export async function setModulePrimarySop(moduleId: number, sopId: number): Prom
 
 // ─── Library Videos ───────────────────────────────────────────────────────────
 
-export async function getLibraryVideos(opts: { search?: string; category?: string } = {}): Promise<LibraryVideo[]> {
+export async function getLibraryVideos(opts: { search?: string; category?: string; includeHidden?: boolean } = {}): Promise<LibraryVideo[]> {
   const db = await getDb();
   if (!db) return [];
   let query = db.select().from(libraryVideos).$dynamic();
   const conditions = [];
+  if (!opts.includeHidden) {
+    conditions.push(eq(libraryVideos.hidden, false));
+  }
   if (opts.search) {
     conditions.push(or(
       like(libraryVideos.name, `%${opts.search}%`),
@@ -1322,11 +1325,18 @@ export async function getLibraryCategories(): Promise<string[]> {
   const db = await getDb();
   if (!db) return [];
   const [videoRows, episodeRows] = await Promise.all([
-    db.selectDistinct({ category: libraryVideos.category }).from(libraryVideos),
+    db.selectDistinct({ category: libraryVideos.category }).from(libraryVideos).where(eq(libraryVideos.hidden, false)),
     db.selectDistinct({ category: podcastEpisodes.category }).from(podcastEpisodes),
   ]);
   // One filter row for both library sections.
   return Array.from(new Set([...videoRows, ...episodeRows].map(r => r.category))).sort();
+}
+
+/** Admin remove/restore for a Vault video (the Drive file is untouched). */
+export async function setLibraryVideoHidden(id: number, hidden: boolean): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(libraryVideos).set({ hidden }).where(eq(libraryVideos.id, id));
 }
 
 /** Admin rename for a Vault video; null/empty restores the Drive file name. */
