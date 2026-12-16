@@ -949,7 +949,7 @@ async function startServer() {
     try {
       const { action, id, match, apply } = req.body ?? {};
       const db = await import("../db");
-      const all = await db.getLibraryVideos();
+      const all = await db.getLibraryVideos({ includeHidden: true });
       if (action === "list") {
         return res.json({
           ok: true,

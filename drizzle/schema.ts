@@ -48,6 +48,9 @@ export const libraryVideos = mysqlTable("library_videos", {
   // Admin-set title shown instead of the Drive file name. The Drive sync
   // never writes this, so renames survive the weekly sync.
   displayName: varchar("displayName", { length: 500 }),
+  // Admin-removed from the library. The Drive sync never writes this, so a
+  // removed video stays hidden even though its file is still in the folder.
+  hidden: boolean("hidden").default(false).notNull(),
   category: varchar("category", { length: 255 }).notNull().default("General"),
   description: text("description"),
   driveCreatedAt: timestamp("driveCreatedAt"),

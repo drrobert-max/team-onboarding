@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, Play, RefreshCw, Loader2, BookOpen, X, Headphones, Archive, ExternalLink, Video as VideoIcon, Pencil } from "lucide-react";
+import { Search, Play, RefreshCw, Loader2, BookOpen, X, Headphones, Archive, ExternalLink, Video as VideoIcon, Pencil, Trash2 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 
@@ -128,6 +128,14 @@ function VideoCard({ video, isAdmin, onPlay }: { video: Video; isAdmin: boolean;
     },
     onError: (e) => toast.error(e.message),
   });
+  const hide = trpc.library.hideVideo.useMutation({
+    onSuccess: () => {
+      utils.library.list.invalidate();
+      utils.library.categories.invalidate();
+      toast.success("Removed from the library");
+    },
+    onError: (e) => toast.error(e.message),
+  });
   return (
     <Card
       className="overflow-hidden border border-border/60 hover:border-primary/40 transition-all hover:shadow-md cursor-pointer group"
@@ -175,14 +183,30 @@ function VideoCard({ video, isAdmin, onPlay }: { video: Video; isAdmin: boolean;
           <div className="flex items-start gap-2">
             <p className="flex-1 text-sm font-medium text-foreground line-clamp-2 leading-snug">{videoTitle(video)}</p>
             {isAdmin && (
-              <button
-                onClick={(e) => { e.stopPropagation(); setDraft(videoTitle(video)); setEditing(true); }}
-                className="shrink-0 p-1 -m-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted"
-                aria-label="Rename video"
-                title="Rename"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
+              <div className="shrink-0 flex items-center gap-1.5">
+                <button
+                  onClick={(e) => { e.stopPropagation(); setDraft(videoTitle(video)); setEditing(true); }}
+                  className="p-1 -m-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted"
+                  aria-label="Rename video"
+                  title="Rename"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (confirm(`Remove "${videoTitle(video)}" from the library? The Drive file is not deleted.`)) {
+                      hide.mutate({ id: video.id, hidden: true });
+                    }
+                  }}
+                  disabled={hide.isPending}
+                  className="p-1 -m-1 rounded text-muted-foreground hover:text-destructive hover:bg-muted"
+                  aria-label="Remove video"
+                  title="Remove from library"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             )}
           </div>
         )}
